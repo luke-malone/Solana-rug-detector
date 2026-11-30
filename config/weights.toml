@@ -1,0 +1,73 @@
+# Rug-pull risk index: features, weights and floors (v0.1, rules only)
+#
+# Weights are hand-set priors based on the design rubric, NOT fitted values.
+# Once there is labelled data they get replaced by fitted ones (see docs/design.md).
+#
+# How the score works:
+#   1. each feature is turned into an indicator from 0 (safe) to 100 (risky)
+#   2. score = weighted average of the indicators we could actually compute
+#      (missing features are left out and the weights renormalised, never treated as 0)
+#   3. "floors" stop dangerous capabilities from being averaged away
+#   4. confidence = share of the total weight that was available
+
+[bands]
+medium = 35   # score >= 35 -> "medium"
+high = 65     # score >= 65 -> "high"
+
+# ---------- capabilities: what the token's creator is still able to do ----------
+
+[features.mint_authority_active]
+category = "capabilities"
+weight = 10
+description = "Creator can still mint new tokens and dilute holders"
+
+[features.freeze_authority_active]
+category = "capabilities"
+weight = 10
+description = "Creator can freeze token accounts, so holders can't sell"
+
+[features.risky_extensions]
+category = "capabilities"
+weight = 15
+description = "Token-2022 extensions that let the creator take or lock tokens"
+
+# ---------- concentration: who holds the supply ----------
+
+[features.top10_holder_pct]
+category = "concentration"
+weight = 25
+low = 20.0    # indicator is 0 at or below this %
+high = 80.0   # indicator is 100 at or above this %
+description = "Share of supply held by the 10 largest token accounts"
+
+[features.largest_holder_pct]
+category = "concentration"
+weight = 15
+low = 10.0
+high = 50.0
+description = "Share of supply held by the single largest token account"
+
+# ---------- floors: the score can't go below these if the flag is set ----------
+
+[[floors]]
+feature = "risky_extensions"
+min_score = 80
+reason = "Token-2022 extension lets the creator move, freeze or block your tokens"
+
+[[floors]]
+feature = "freeze_authority_active"
+min_score = 70
+reason = "Freeze authority is active: your tokens could be frozen so you can't sell"
+
+[[floors]]
+feature = "mint_authority_active"
+min_score = 50
+reason = "Mint authority is active: unlimited new tokens could be created"
+
+# ---------- allowlist: regulated stablecoins that legitimately keep authorities ----------
+# Without this, USDC/USDT score as "high risk" (a known false positive of other checkers).
+
+[allowlist]
+EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v = "USDC"
+Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB = "USDT"
+2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo = "PYUSD"

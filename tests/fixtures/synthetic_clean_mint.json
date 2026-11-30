@@ -1,0 +1,18 @@
+{
+  "_note": "Hand-made example (not a real token): classic SPL mint with mint and freeze authority revoked.",
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "context": {"slot": 1},
+    "value": {
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "data": {
+        "program": "spl-token",
+        "parsed": {
+          "type": "mint",
+          "info": {"decimals": 6, "supply": "1000000000000", "mintAuthority": null, "freezeAuthority": null, "isInitialized": true}
+        }
+      }
+    }
+  }
+}

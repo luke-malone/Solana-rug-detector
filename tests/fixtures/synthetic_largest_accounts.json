@@ -1,0 +1,21 @@
+{
+  "_note": "Hand-made getTokenLargestAccounts result for a 1,000,000-token supply (6 decimals).",
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "context": {"slot": 1},
+    "value": [
+      {"address": "A1111111111111111111111111111111", "amount": "300000000000", "decimals": 6},
+      {"address": "A2111111111111111111111111111111", "amount": "100000000000", "decimals": 6},
+      {"address": "A3111111111111111111111111111111", "amount": "50000000000", "decimals": 6},
+      {"address": "A4111111111111111111111111111111", "amount": "50000000000", "decimals": 6},
+      {"address": "A5111111111111111111111111111111", "amount": "20000000000", "decimals": 6},
+      {"address": "A6111111111111111111111111111111", "amount": "20000000000", "decimals": 6},
+      {"address": "A7111111111111111111111111111111", "amount": "20000000000", "decimals": 6},
+      {"address": "A8111111111111111111111111111111", "amount": "20000000000", "decimals": 6},
+      {"address": "A9111111111111111111111111111111", "amount": "10000000000", "decimals": 6},
+      {"address": "B1111111111111111111111111111111", "amount": "10000000000", "decimals": 6},
+      {"address": "B2111111111111111111111111111111", "amount": "5000000000", "decimals": 6}
+    ]
+  }
+}

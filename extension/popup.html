@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Solana Rug Detector</h1>
+
+  <form id="form">
+    <input id="mint" placeholder="Token mint address" autocomplete="off" spellcheck="false">
+    <button type="submit">Check</button>
+  </form>
+
+  <div id="result" hidden>
+    <div class="score-row">
+      <span id="score" class="score"></span>
+      <span id="band" class="band"></span>
+    </div>
+    <p id="confidence" class="muted"></p>
+    <ul id="warnings" class="warnings"></ul>
+    <table id="features"></table>
+  </div>
+
+  <p id="error" class="error" hidden></p>
+  <p class="muted small">Risk indicator only – not financial advice.</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "_note": "Hand-made example (not a real token): Token-2022 mint with a permanent delegate and active authorities.",
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "context": {"slot": 1},
+    "value": {
+      "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "data": {
+        "program": "spl-token-2022",
+        "parsed": {
+          "type": "mint",
+          "info": {
+            "decimals": 6,
+            "supply": "1000000000000",
+            "mintAuthority": "11111111111111111111111111111111",
+            "freezeAuthority": "11111111111111111111111111111111",
+            "isInitialized": true,
+            "extensions": [
+              {"extension": "permanentDelegate", "state": {"delegate": "11111111111111111111111111111111"}},
+              {"extension": "transferFeeConfig", "state": {
+                "olderTransferFee": {"epoch": 1, "maximumFee": 0, "transferFeeBasisPoints": 1000},
+                "newerTransferFee": {"epoch": 1, "maximumFee": 0, "transferFeeBasisPoints": 1000}}}
+            ]
+          }
+        }
+      }
+    }
+  }
+}
