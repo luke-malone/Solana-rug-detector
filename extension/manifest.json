@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Solana Rug Detector",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Shows an explainable rug-pull risk score for Solana tokens. Not financial advice.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Check this token's risk"
   },
-  "permissions": ["activeTab"],
-  "host_permissions": ["http://localhost:8000/*"]
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*"
+  ]
 }

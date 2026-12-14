@@ -24,6 +24,7 @@ function mintFromUrl(url) {
 function showError(message) {
   $("result").hidden = true;
   $("error").hidden = false;
+  $("error").className = "error";
   $("error").textContent = message;
 }
 
@@ -44,23 +45,61 @@ function render(data) {
     })
   );
 
+  renderContext(data.context || {});
+
   $("features").replaceChildren(
     ...data.contributions.map((c) => {
       const row = document.createElement("tr");
       const name = document.createElement("td");
       const value = document.createElement("td");
-      name.textContent = c.feature.replaceAll("_", " ");
-      name.title = c.detail;
+      const label = document.createElement("div");
+      const detail = document.createElement("div");
+      label.textContent = c.feature.replaceAll("_", " ");
+      detail.textContent = c.detail;
+      detail.className = "detail";
+      name.append(label, detail);
       value.className = "num";
       value.textContent = c.indicator === null ? "unknown" : `${Math.round(c.indicator)} / 100`;
+      if (c.indicator !== null && c.indicator >= 65) value.classList.add("risky");
       row.append(name, value);
       return row;
     })
   );
 }
 
+const CONTEXT_LABELS = {
+  venue: "Where it trades",
+  bonding_curve_progress_pct: "Bonding curve",
+  curve_sol: "SOL in curve",
+  creator: "Creator",
+  launch_time: "Launched",
+};
+
+function formatContext(key, value) {
+  if (key === "bonding_curve_progress_pct") return `${value}% to graduation`;
+  if (key === "creator") return `${value.slice(0, 4)}…${value.slice(-4)}`;
+  if (key === "launch_time") return new Date(value).toLocaleString();
+  return String(value);
+}
+
+function renderContext(context) {
+  const rows = [];
+  for (const [key, label] of Object.entries(CONTEXT_LABELS)) {
+    if (context[key] === undefined || context[key] === null) continue;
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = label;
+    dd.textContent = formatContext(key, context[key]);
+    if (key === "creator") dd.title = context[key];
+    rows.push(dt, dd);
+  }
+  $("context").replaceChildren(...rows);
+}
+
 async function check(mint) {
-  $("score").textContent = "…";
+  $("error").hidden = false;
+  $("error").className = "muted";
+  $("error").textContent = "Checking… the first check of a new token can take up to ~30 seconds.";
   try {
     const response = await fetch(`${API_URL}/score/${encodeURIComponent(mint)}`);
     const data = await response.json();

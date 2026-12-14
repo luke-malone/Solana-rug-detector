@@ -35,6 +35,8 @@ class ScoreResult:
     missing: list[str] = field(default_factory=list)
     contributions: list[Contribution] = field(default_factory=list)
     allowlisted_as: str | None = None
+    context: dict[str, Any] = field(default_factory=dict)  # facts shown to the user but not scored
+    config_version: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)

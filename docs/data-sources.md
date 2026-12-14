@@ -8,11 +8,27 @@ Solana RPC**, using free tiers only. Notes as of November 2026 – free tiers ch
 
 | Source | Cost | Used for |
 |---|---|---|
-| Solana JSON-RPC (public endpoint or free Helius key) | Free | Mint account (authorities, Token-2022 extensions), supply, largest holders |
+| Helius free key (`HELIUS_API_KEY`) – tried first | Free, 1M credits/month, 10 req/s | Every standard RPC call below, plus `getTransactionsForAddress` for history if the plan allows it |
+| Public Solana RPC (`SOLANA_RPC_URL`) – backup | Free, ~100 req/10 s per IP | Same calls, used when Helius is rate limited or down |
 
-The public endpoint (`api.mainnet-beta.solana.com`) is heavily rate limited and often refuses
-`getTokenLargestAccounts`. A free Helius key (1M credits/month, 10 requests/s, no card needed)
-is the recommended setup – put its URL in `.env`.
+Standard RPC methods used in v1 (all 1 credit on Helius):
+
+| Method | For |
+|---|---|
+| `getAccountInfo` | mint (authorities, extensions), pump.fun bonding curve (base64, decoded by hand) |
+| `getTokenLargestAccounts` + `getMultipleAccounts` | 20 biggest token accounts and who owns them |
+| `getTokenAccountsByOwner` | creator's current balance |
+| `getSignaturesForAddress` + `getTransaction` | launch window trades, creator's token history, wallet age |
+| `getBlockTime` | launch time from the curve's `created_at_slot` |
+
+Optional Helius method: `getTransactionsForAddress` (oldest-first, up to 100 full transactions
+for ~10 credits). Helius's docs don't say whether the free plan includes it, so the code tries
+it once and falls back to the standard methods if it's refused (the result's `context` says which
+was used).
+
+Rough cost per pump.fun token on the standard-RPC path: ~25–250 calls depending on how busy the
+launch was (transactions are cached in SQLite, so re-scoring is much cheaper). On 1M free credits
+that's thousands of tokens a month.
 
 ## Plan for the other features
 
@@ -37,6 +53,6 @@ is the recommended setup – put its URL in `.env`.
 
 ## Still to test (one call each with a free key)
 
-- [ ] Does the Helius free plan allow `getTransactionsForAddress` (much cheaper history paging)?
+- [ ] Does the Helius free plan allow `getTransactionsForAddress` (much cheaper history paging)? – v1 tries it and falls back automatically; run once with a key to find out
 - [ ] Does the free RPC actually return 2024 transactions?
 - [ ] How many transactions does a typical pool have in its first 15 minutes? (decides how many tokens per month the free tier covers)

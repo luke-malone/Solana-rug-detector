@@ -26,7 +26,24 @@ and Weights" (v0.1)* and the changes I've made after reviewing it.
 | T0 is unclear for pump.fun tokens (most launches start on a bonding curve, with no LP) | Start with pump.fun only, T0 = bonding-curve creation, assess at T0 + 5 and T0 + 15; LP features count as "not applicable" on the curve rather than 0 |
 | T0 + 15 is late – a lot of rugs happen within the first half hour | T0 + 5 added as a second assessment time; tokens already rugged by *t* are excluded from evaluation |
 | Stablecoins like USDC get flagged because they keep mint/freeze authority | Allowlist in `weights.toml` |
-| Depended on paid Birdeye / Helius Wallet endpoints | v0.1 uses only standard RPC; see `data-sources.md` |
+| Depended on paid Birdeye / Helius Wallet endpoints | Only standard RPC (+ an optional free Helius method); see `data-sources.md` |
+| Holder concentration counted pool vaults as "holders" | v1 groups by owner wallet and leaves out program-owned (off-curve) owners, the bonding curve and the burn address |
+
+## What v1 implements
+
+- **Venue:** pump.fun bonding curve (found from the mint, decoded from the published IDL). Other
+  tokens still get the permission and holder checks; launch checks count as "not applicable".
+- **Checks:** 11 features in 4 of the design's categories – permissions, holders, creator, early
+  trading (first 15 minutes). Weights = design feature weight × category weight, rescaled to 100.
+- **Floors:** freeze (70), mint (50), risky extensions (80), and a new threshold floor – creator has
+  sold ≥ 90% → at least 60. Without it, a dev who already dumped scored "low", because pump.fun
+  always revokes mint/freeze authority and those three checks dilute the average.
+- **Live mode only:** scores the token *now*. The launch checks look at its first 15 minutes, but
+  holders and creator balance are current values. "As of T0 + t" research mode is next.
+
+Known weak spots to measure before trusting it: thresholds are guesses; sniper share ignores
+whether snipers are linked to the creator; creator "sold" counts transfers to other wallets too;
+only the 20 largest token accounts are visible.
 
 ## Planned label definitions
 
@@ -39,7 +56,7 @@ Measured only **after** *t* (7-day window, 72 hours with no trades = inactive):
 
 ## Evaluation plan
 
-1. Rules-only score (this repo, v0.1)
+1. Rules-only score (this repo, v1)
 2. Build a labelled sample of past launches (a few thousand tokens is realistic for free)
 3. Compare the score against simple baselines and existing checkers, using a time-based split
    (train on earlier months, test on later ones)

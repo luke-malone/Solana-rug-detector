@@ -1,21 +1,21 @@
 """Command line: python -m rugindex <mint address>"""
 
 import asyncio
-import os
 import sys
 
 from dotenv import load_dotenv
 
 from rugindex.config import load_config
-from rugindex.providers.rpc import SolanaRpc
+from rugindex.providers.factory import build_rpc
 from rugindex.service import is_valid_address, score_token
 
 
 async def main(mint: str) -> None:
     load_dotenv()
-    rpc = SolanaRpc(os.getenv("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com"))
+    config = load_config()
+    rpc = build_rpc(config)
     try:
-        result = await score_token(mint, rpc, load_config())
+        result = await score_token(mint, rpc, config)
     finally:
         await rpc.aclose()
 
@@ -25,9 +25,12 @@ async def main(mint: str) -> None:
     print(f"Risk score: {result.score} / 100  ({result.band})")
     print(f"Confidence: {result.confidence:.0%} of features available\n")
 
+    for key, value in result.context.items():
+        print(f"  {key:<26} {value}")
+    print()
     for c in result.contributions:
         value = "unknown" if c.indicator is None else f"{c.indicator:>5.1f}"
-        print(f"  {c.feature:<24} {value}   {c.detail}")
+        print(f"  {c.feature:<26} {value:>7}   {c.detail}")
     for reason in result.floors_applied:
         print(f"\n  ! {reason}")
     print()

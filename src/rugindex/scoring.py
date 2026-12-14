@@ -19,12 +19,9 @@ def indicator(spec: FeatureSpec, value) -> float | None:
         return 100.0 if value else 0.0
     if isinstance(value, (list, tuple, set)):
         return 100.0 if value else 0.0
-    if spec.low is not None and spec.high is not None:
-        if value <= spec.low:
-            return 0.0
-        if value >= spec.high:
-            return 100.0
-        return round(100 * (value - spec.low) / (spec.high - spec.low), 2)
+    if spec.safe is not None and spec.risky is not None and spec.safe != spec.risky:
+        position = (value - spec.safe) / (spec.risky - spec.safe)  # 0 at safe end, 1 at risky end
+        return round(100 * min(1.0, max(0.0, position)), 2)
     raise ValueError(f"No indicator mapping for feature '{spec.name}' with value {value!r}")
 
 
@@ -58,13 +55,16 @@ def score_features(mint: str, features: list[Feature], config: Config) -> ScoreR
 
     confidence = round(known_weight / config.total_weight, 3) if config.total_weight else 0.0
     if known_weight == 0:
-        return ScoreResult(mint, 0.0, None, "unknown", 0.0, missing=missing, contributions=contributions)
+        return ScoreResult(
+            mint, 0.0, None, "unknown", 0.0, missing=missing, contributions=contributions,
+            config_version=config.version,
+        )
 
     raw = round(weighted_sum, 2)
     final, floors_applied = raw, []
     for floor in config.floors:
         feature = by_name.get(floor.feature)
-        if feature and feature.value:  # True, or a non-empty list of risky extensions
+        if feature and floor.triggered_by(feature.value):
             floors_applied.append(floor.reason)
             final = max(final, floor.min_score)
 
@@ -77,6 +77,7 @@ def score_features(mint: str, features: list[Feature], config: Config) -> ScoreR
         floors_applied=floors_applied,
         missing=missing,
         contributions=contributions,
+        config_version=config.version,
     )
 
     if mint in config.allowlist:

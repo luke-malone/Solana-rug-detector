@@ -1,51 +1,116 @@
-# Rug-pull risk index: features, weights and floors (v0.1, rules only)
+# Rug-pull risk index: features, weights and floors
 #
-# Weights are hand-set priors based on the design rubric, NOT fitted values.
-# Once there is labelled data they get replaced by fitted ones (see docs/design.md).
+# Weights are hand-set priors, NOT fitted values. Each one is
+#   (feature weight within its category) x (category weight)
+# from the design rubric (docs/design.md), rescaled so the 11 features v1 computes add up to 100.
+# Once there is labelled data they get replaced by fitted ones.
 #
 # How the score works:
-#   1. each feature is turned into an indicator from 0 (safe) to 100 (risky)
+#   1. each feature becomes an indicator from 0 (safe) to 100 (risky):
+#      true/false -> 0 or 100; numbers -> linear between `safe` and `risky`
 #   2. score = weighted average of the indicators we could actually compute
 #      (missing features are left out and the weights renormalised, never treated as 0)
 #   3. "floors" stop dangerous capabilities from being averaged away
 #   4. confidence = share of the total weight that was available
+#
+# All thresholds below are provisional first guesses, to be tuned on labelled tokens.
+
+version = "v1.0"
 
 [bands]
 medium = 35   # score >= 35 -> "medium"
 high = 65     # score >= 65 -> "high"
 
-# ---------- capabilities: what the token's creator is still able to do ----------
+# Budget controls: how much history one score is allowed to read.
+# With a free Helius key a fresh pump.fun token costs roughly 50-250 credits (1M/month free),
+# and transactions are cached so re-scoring is much cheaper.
+[limits]
+max_signature_pages = 20        # x1000 signatures when paging history on standard RPC (1 credit each)
+max_launch_transactions = 150   # earliest bonding-curve transactions to read
+max_creator_transactions = 40   # creator token-account history to read
+launch_window_minutes = 15
+sniper_slots = 5                # "sniper" = bought within this many slots of creation
+max_rps = 8                     # Helius free allows 10 requests/second
+score_cache_seconds = 120
+
+# ---------- permissions: what the token's creator is still able to do (category weight 20) ----------
 
 [features.mint_authority_active]
-category = "capabilities"
-weight = 10
+category = "permissions"
+weight = 12
 description = "Creator can still mint new tokens and dilute holders"
 
 [features.freeze_authority_active]
-category = "capabilities"
-weight = 10
+category = "permissions"
+weight = 12
 description = "Creator can freeze token accounts, so holders can't sell"
 
 [features.risky_extensions]
-category = "capabilities"
-weight = 15
+category = "permissions"
+weight = 12
 description = "Token-2022 extensions that let the creator take or lock tokens"
 
-# ---------- concentration: who holds the supply ----------
+# ---------- holders: who holds the supply, per wallet, pools excluded (category weight 17) ----------
 
 [features.top10_holder_pct]
-category = "concentration"
-weight = 25
-low = 20.0    # indicator is 0 at or below this %
-high = 80.0   # indicator is 100 at or above this %
-description = "Share of supply held by the 10 largest token accounts"
+category = "holders"
+weight = 11
+safe = 20.0    # % of supply
+risky = 60.0
+description = "Share of supply held by the 10 largest wallets (pools and programs excluded)"
 
 [features.largest_holder_pct]
-category = "concentration"
-weight = 15
-low = 10.0
-high = 50.0
-description = "Share of supply held by the single largest token account"
+category = "holders"
+weight = 5
+safe = 5.0
+risky = 30.0
+description = "Share of supply held by the single largest wallet"
+
+[features.creator_holding_pct]
+category = "holders"
+weight = 13
+safe = 2.0
+risky = 20.0
+description = "Share of supply the creator wallet still holds (direct dump capacity)"
+
+[features.sniper_supply_pct]
+category = "holders"
+weight = 9
+safe = 5.0
+risky = 30.0
+description = "Share of supply bought by other wallets within a few slots of creation (bundles/snipers)"
+
+# ---------- creator: who launched it (category weight 20) ----------
+
+[features.creator_sold_pct]
+category = "creator"
+weight = 8
+safe = 20.0
+risky = 90.0
+description = "How much of the tokens the creator ever received they've since sold or sent away"
+
+[features.creator_wallet_age_days]
+category = "creator"
+weight = 6
+safe = 30.0    # older wallet = safer, so safe > risky here
+risky = 1.0
+description = "How long the creator wallet existed before the launch"
+
+# ---------- early trading: first minutes on the bonding curve (category weight 13) ----------
+
+[features.early_sell_buy_ratio]
+category = "trading"
+weight = 6
+safe = 0.3
+risky = 1.0
+description = "SOL taken out by sells / SOL put in by buys in the launch window"
+
+[features.early_unique_buyers]
+category = "trading"
+weight = 6
+safe = 100.0   # more independent buyers = safer
+risky = 10.0
+description = "Number of different wallets that bought in the launch window"
 
 # ---------- floors: the score can't go below these if the flag is set ----------
 
@@ -63,6 +128,12 @@ reason = "Freeze authority is active: your tokens could be frozen so you can't s
 feature = "mint_authority_active"
 min_score = 50
 reason = "Mint authority is active: unlimited new tokens could be created"
+
+[[floors]]
+feature = "creator_sold_pct"
+min_value = 90
+min_score = 60
+reason = "The creator has already sold almost all of their tokens: a dump may already have happened"
 
 # ---------- allowlist: regulated stablecoins that legitimately keep authorities ----------
 # Without this, USDC/USDT score as "high risk" (a known false positive of other checkers).

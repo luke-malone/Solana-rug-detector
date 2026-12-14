@@ -1,6 +1,8 @@
 import pytest
 
+from chainsim import parsed_token_account, program_owned, wallet
 from conftest import load_fixture
+from rugindex.chain.pubkey import INCINERATOR
 from rugindex.features import holders
 from rugindex.features.mint import (
     NotAMintError,
@@ -53,12 +55,35 @@ def test_non_token_account_is_rejected():
         parse_mint({"owner": "11111111111111111111111111111111", "data": ["", "base64"]})
 
 
-def test_holder_concentration():
-    largest = load_fixture("synthetic_largest_accounts.json")["value"]
-    supply = 1_000_000_000_000  # 1,000,000 tokens with 6 decimals
-    assert holders.top10_holder_pct(largest, supply).value == 60.0  # only the top 10 count
-    assert holders.largest_holder_pct(largest, supply).value == 30.0
+def test_holder_concentration_is_per_wallet():
+    largest = [{"address": f"acct{i}", "amount": str(a)} for i, a in enumerate([300, 100, 50, 50, 40])]
+    owners = {"acct0": wallet("big"), "acct1": wallet("a"), "acct2": wallet("b"), "acct3": wallet("b"), "acct4": wallet("c")}
+    view = holders.holder_view(largest, owners, supply=1000, exclude=set())
+    assert view.owner_amounts[wallet("b")] == 100  # two token accounts, one owner
+    assert holders.top10_holder_pct(view).value == 54.0
+    assert holders.largest_holder_pct(view).value == 30.0
+
+
+def test_pools_programs_and_burns_are_not_holders():
+    largest = [{"address": f"acct{i}", "amount": "250"} for i in range(4)]
+    owners = {"acct0": program_owned("pool authority"), "acct1": "curve", "acct2": INCINERATOR, "acct3": wallet("w")}
+    view = holders.holder_view(largest, owners, supply=1000, exclude={"curve"})
+    assert view.excluded_amount == 750
+    assert holders.top10_holder_pct(view).value == 25.0
+    assert "75.0% sits in pools" in holders.top10_holder_pct(view).detail
+
+
+def test_unknown_owners_are_skipped_not_guessed():
+    view = holders.holder_view([{"address": "a", "amount": "500"}], {}, supply=1000, exclude=set())
+    assert view.owner_amounts == {} and view.excluded_amount == 0
+
+
+def test_resolve_owners_handles_missing_accounts():
+    largest = [{"address": "a"}, {"address": "b"}]
+    owners = holders.resolve_owners(largest, [parsed_token_account("me", "M", 1), None])
+    assert owners == {"a": "me"}
 
 
 def test_zero_supply_does_not_crash():
-    assert holders.top10_holder_pct([], 0).value == 0.0
+    view = holders.holder_view([], {}, supply=0, exclude=set())
+    assert holders.top10_holder_pct(view).value == 0.0
