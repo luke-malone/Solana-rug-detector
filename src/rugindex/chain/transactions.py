@@ -19,7 +19,7 @@ class Trade:
     wallet: str
     side: str  # "buy" or "sell"
     tokens: int  # raw token amount (no decimals applied)
-    lamports: int  # SOL value of the trade, in lamports (estimated from the pool's SOL change)
+    value: int  # what the trade was worth in the quote token's base units (lamports when paired with SOL)
 
 
 def signature(tx: dict) -> str:
@@ -65,11 +65,13 @@ def token_changes(tx: dict, mint: str) -> dict[str, int]:
     return {owner: delta for owner, delta in changes.items() if delta}
 
 
-def pool_trades(tx: dict, pool: str, mint: str) -> list[Trade]:
+def pool_trades(tx: dict, pool: str, mint: str, quote_mint: str | None = None) -> list[Trade]:
     """Buys and sells against one pool account (e.g. a pump.fun bonding curve) in a transaction.
 
-    Each wallet's token change sets its side and size. The pool's SOL change is the
-    value traded, split between the wallets by token amount. (Using the pool's token
+    Each wallet's token change sets its side and size. The pool's change in the quote
+    asset is the value traded, split between the wallets by token amount. The quote is
+    SOL (the pool's lamports) unless `quote_mint` is given - some pump.fun coins are
+    paired with another token instead. (Using the pool's token
     change as the price would break on the creation transaction, where the whole
     supply is minted into the pool.) Program-controlled owners (PDAs) are skipped so
     routers and vaults don't count as traders.
@@ -81,7 +83,10 @@ def pool_trades(tx: dict, pool: str, mint: str) -> list[Trade]:
         return []  # the pool's tokens didn't move: not a trade on this pool
     traders = {wallet: delta for wallet, delta in changes.items() if is_on_curve(wallet)}
     total_tokens = sum(abs(delta) for delta in traders.values())
-    pool_lamports = abs(lamport_change(tx, pool))
+    if quote_mint is None:
+        pool_value = abs(lamport_change(tx, pool))
+    else:
+        pool_value = abs(token_changes(tx, quote_mint).get(pool, 0))
 
     trades = []
     for wallet, delta in traders.items():
@@ -93,7 +98,7 @@ def pool_trades(tx: dict, pool: str, mint: str) -> list[Trade]:
                 wallet=wallet,
                 side="buy" if delta > 0 else "sell",
                 tokens=abs(delta),
-                lamports=round(pool_lamports * abs(delta) / total_tokens),
+                value=round(pool_value * abs(delta) / total_tokens),
             )
         )
     return trades

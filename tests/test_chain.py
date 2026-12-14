@@ -2,7 +2,7 @@
 
 import pytest
 
-from chainsim import curve_account, make_tx, program_owned, wallet
+from chainsim import curve_account, make_tx, program_owned, token_balance, wallet
 from rugindex.chain.pubkey import (
     SYSTEM_PROGRAM,
     TOKEN_2022_PROGRAM,
@@ -93,8 +93,18 @@ def test_buy_and_sell_detection():
     sell = make_tx("s", 6, 101, [bob, pool], lamports={pool: (2_000, 1_500)}, tokens={pool: (900, 950), bob: (80, 30)}, mint="M")
     [b] = pool_trades(buy, pool, "M")
     [s] = pool_trades(sell, pool, "M")
-    assert (b.wallet, b.side, b.tokens, b.lamports) == (alice, "buy", 100, 2_000)
-    assert (s.wallet, s.side, s.tokens, s.lamports) == (bob, "sell", 50, 500)
+    assert (b.wallet, b.side, b.tokens, b.value) == (alice, "buy", 100, 2_000)
+    assert (s.wallet, s.side, s.tokens, s.value) == (bob, "sell", 50, 500)
+
+
+def test_trades_priced_in_another_token():
+    """Some pump.fun coins are paired with a token (e.g. a tokenized stock) instead of SOL."""
+    pool, alice = program_owned("pool"), wallet("alice")
+    tx = make_tx("q", 5, 100, [alice, pool], tokens={pool: (1000, 900), alice: (0, 100)}, mint="M")
+    tx["meta"]["preTokenBalances"].append(token_balance(9, "QUOTE", pool, 50))
+    tx["meta"]["postTokenBalances"].append(token_balance(9, "QUOTE", pool, 80))
+    [trade] = pool_trades(tx, pool, "M", quote_mint="QUOTE")
+    assert (trade.side, trade.tokens, trade.value) == ("buy", 100, 30)
 
 
 def test_sol_is_split_between_traders_in_one_transaction():
@@ -103,7 +113,7 @@ def test_sol_is_split_between_traders_in_one_transaction():
         "x", 5, 100, [alice, bob, pool], lamports={pool: (0, 3_000)},
         tokens={pool: (1000, 700), alice: (0, 100), bob: (0, 200)}, mint="M",
     )
-    trades = {t.wallet: t.lamports for t in pool_trades(tx, pool, "M")}
+    trades = {t.wallet: t.value for t in pool_trades(tx, pool, "M")}
     assert trades == {alice: 1_000, bob: 2_000}
 
 

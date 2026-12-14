@@ -73,6 +73,20 @@ async def _bonding_curve(rpc: SolanaRpc, mint: str) -> pumpfun.BondingCurve | No
         return None
 
 
+async def _token_label(rpc: SolanaRpc, mint: str) -> tuple[str, int]:
+    """(symbol, decimals) for a token, falling back to a shortened address."""
+    short = f"{mint[:4]}…{mint[-4:]}"
+    try:
+        info = (await rpc.get_account_info(mint))["data"]["parsed"]["info"]
+    except (RpcError, TypeError, KeyError):
+        return short, 0
+    symbol = next(
+        (e["state"].get("symbol") for e in info.get("extensions", []) if e.get("extension") == "tokenMetadata"),
+        None,
+    )
+    return symbol or short, info.get("decimals", 0)
+
+
 async def _holder_features(rpc: SolanaRpc, mint: str, supply: int, exclude: set[str]) -> list[Feature]:
     # Holder data is optional: some free RPCs throttle getTokenLargestAccounts.
     try:
@@ -161,8 +175,11 @@ async def _launch_features(
 ) -> tuple[list[Feature], "launch.LaunchWindow | None"]:
     if curve is None:
         return launch.not_applicable("launch analysis only covers pump.fun tokens in v1"), None
+    quote_mint, symbol, decimals = None, "SOL", 9
     if not curve.quoted_in_sol:
-        return launch.not_applicable("bonding curve isn't priced in SOL"), None
+        quote_mint = curve.quote_mint
+        symbol, decimals = await _token_label(history.rpc, quote_mint)
+        context["quote_token"] = f"{symbol} ({quote_mint})"
 
     limits = config.limits
     window_seconds = limits.launch_window_minutes * 60
@@ -183,7 +200,7 @@ async def _launch_features(
     window_end = (launch_time or 0) + window_seconds
     covers = result.complete or (last_tx.get("blockTime") or 0) > window_end
 
-    trades = [t for tx in result.transactions for t in pool_trades(tx, curve.address, mint)]
+    trades = [t for tx in result.transactions for t in pool_trades(tx, curve.address, mint, quote_mint)]
     window = launch.LaunchWindow(
         trades=trades,
         creation_slot=creation_slot,
@@ -192,6 +209,8 @@ async def _launch_features(
         covers_window=covers,
         last_seen_slot=last_tx["slot"],
         note=result.note,
+        quote_symbol=symbol,
+        quote_decimals=decimals,
     )
     minutes = limits.launch_window_minutes
     features = [

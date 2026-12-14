@@ -81,7 +81,9 @@ def test_sniper_share_unknown_if_history_stops_too_early():
 
 
 def test_sell_buy_ratio_uses_only_the_window():
-    assert launch.early_sell_buy_ratio(window(TRADES), 15).value == 0.5  # 2.5 SOL out / 5 SOL in
+    feature = launch.early_sell_buy_ratio(window(TRADES), 15)
+    assert feature.value == 0.5  # 2.5 SOL out / 5 SOL in
+    assert "2.50 SOL sold vs 5.00 SOL bought" in feature.detail
 
 
 def test_unique_buyers():
