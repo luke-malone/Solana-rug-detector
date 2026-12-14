@@ -22,8 +22,8 @@ Standard RPC methods used in v1 (all 1 credit on Helius):
 | `getBlockTime` | launch time from the curve's `created_at_slot` |
 
 Optional Helius method: `getTransactionsForAddress` (oldest-first, up to 100 full transactions
-for ~10 credits). Helius's docs don't say whether the free plan includes it, so the code tries
-it once and falls back to the standard methods if it's refused (the result's `context` says which
+for ~10 credits). Helius's docs don't say whether the free plan includes it; it worked on a free key in
+December 2026. The code still tries it once and falls back to the standard methods if it's refused (the result's `context` says which
 was used).
 
 Rough cost per pump.fun token on the standard-RPC path: ~25–250 calls depending on how busy the
@@ -53,6 +53,6 @@ that's thousands of tokens a month.
 
 ## Still to test (one call each with a free key)
 
-- [ ] Does the Helius free plan allow `getTransactionsForAddress` (much cheaper history paging)? – v1 tries it and falls back automatically; run once with a key to find out
+- [x] Does the Helius free plan allow `getTransactionsForAddress`? **Yes** (tested 14 Dec 2026): a full score of a graduated pump.fun token took 9 calls with no fallback
 - [ ] Does the free RPC actually return 2024 transactions?
 - [ ] How many transactions does a typical pool have in its first 15 minutes? (decides how many tokens per month the free tier covers)
